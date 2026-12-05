@@ -4,7 +4,7 @@
 ![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?style=flat&logo=javascript&logoColor=black)
 ![Canvas](https://img.shields.io/badge/Canvas-2D-8A2BE2?style=flat)
 ![Web Audio](https://img.shields.io/badge/Web%20Audio-API-f2c46b?style=flat)
-![No dependencies]
+![No dependencies](https://img.shields.io/badge/dependencies-none-brightgreen?style=flat)
 
 An interactive visualization of the oldest known method for finding prime numbers. Every number from 0 to n sits on a glowing line. Each prime sends out a wave that loops over and under the line in arcs exactly p wide, landing on 2p, 3p, 4p … and crossing each one off. The numbers no wave ever touches are the primes.
 
