@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sieve of Eratosthenes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,500;1,300&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: quiet, luminous, a little cosmic: maths as light and sound
+   IDEA: a long-exposure photograph of light threads woven along a number line
+   PICTURE: one glowing line; primes light up as the camera reveals them, each releasing a wave of arcs p wide; struck numbers fall through
+   COLOUR and TYPE: black night, gold threads, violet-white primes; Cormorant Garamond numerals and headings, Inter for reading and controls
+   LAYOUT: title, the story in three columns, controls + live line, the growing stage, the primes; Film mode hands the whole screen to the stage */
+:root{color-scheme:dark;--bg:#050506;--ink:#ecebf2;--dim:#8d8a9c;--gold:#f2c46b;--vio:#c9a8ff;--glass:rgba(255,255,255,.06);--edge:rgba(255,255,255,.14)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding-inline:max(5vw,16px)}
+header{padding-top:clamp(24px,4vw,56px)}
+h1{font:300 clamp(36px,5.4vw,56px)/1.05 "Cormorant Garamond",Georgia,serif;margin:0 0 10px;text-wrap:balance}
+.lede{margin:0;max-width:68ch;color:#c9c6d6;font-size:17px}
+.about{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;padding-block:28px 8px}
+.about h2{font:500 24px/1.15 "Cormorant Garamond",serif;color:var(--gold);margin:0 0 8px}
+.about p,.about ol{margin:0 0 10px;color:#b9b6c6;font-size:15.5px}
+.about ol{padding-left:1.2em}.about li{margin-bottom:4px}
+.about em{font-family:"Cormorant Garamond",serif;font-size:1.15em;color:var(--ink)}
+.bar{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;padding-block:22px 6px;border-top:1px solid rgba(255,255,255,.07);margin-top:18px}
+.grp{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+label{font-size:14px;color:var(--dim)}
+input[type=number]{width:88px;font:500 16px Inter,sans-serif;padding:0 12px;height:44px;border-radius:22px;border:1px solid var(--edge);background:var(--glass);color:var(--ink)}
+button{font:500 15px Inter,sans-serif;height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--edge);background:var(--glass);color:var(--ink);cursor:pointer}
+button:hover{border-color:rgba(242,196,107,.5)}
+button.go{background:var(--gold);color:#1a1206;border-color:var(--gold);min-width:104px;font-weight:600}
+button.go:disabled{opacity:.5;cursor:default}
+button[aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
+.seg{display:inline-flex;border:1px solid var(--edge);border-radius:22px;padding:3px;background:var(--glass)}
+.seg button{border:0;height:36px;background:transparent;position:relative}
+.seg button[aria-pressed=true]{background:rgba(242,196,107,.16)}
+[data-tip]:hover::after,[data-tip]:focus-visible::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 12px);left:50%;transform:translateX(-50%);width:min(270px,80vw);white-space:normal;text-align:left;font:400 14px/1.45 Inter,sans-serif;color:var(--ink);background:rgba(16,12,24,.97);border:1px solid var(--edge);border-radius:10px;padding:10px 12px;z-index:20;pointer-events:none}
+button:focus-visible,input:focus-visible{outline:2px solid var(--vio);outline-offset:2px}
+input[type=range]{width:140px;accent-color:var(--gold);height:44px}
+.hud{display:flex;gap:8px 24px;align-items:center;padding-block:10px 16px;min-height:112px}
+.big{font:300 clamp(52px,8vw,84px)/1 "Cormorant Garamond",serif;color:var(--gold);min-width:2.2ch;text-align:center;font-variant-numeric:lining-nums}
+.msg{font-size:16px;max-width:62ch}
+.cnt{font-size:14px;color:var(--dim);margin-top:2px;font-variant-numeric:tabular-nums}
+.stage{position:relative;background:radial-gradient(ellipse at 30% 50%,#140e20 0%,#050506 70%);border-block:1px solid rgba(255,255,255,.05)}
+#cv{display:block;width:100%;touch-action:pan-y}
+.tip{position:absolute;pointer-events:none;background:rgba(10,8,16,.9);border:1px solid var(--edge);border-radius:8px;padding:6px 10px;font-size:14px;white-space:nowrap;opacity:0;transition:opacity .15s;transform:translate(-50%,-140%);z-index:2}
+.out{padding-block:20px 40px}
+.foot{display:flex;flex-wrap:wrap;align-items:center;gap:4px 22px;padding-block:22px 40px;border-top:1px solid rgba(255,255,255,.07);font-size:15px;color:var(--dim)}
+.foot span{font:400 20px "Cormorant Garamond",serif;color:var(--ink);margin-right:6px}
+.foot a{color:var(--gold);text-decoration:none;padding-block:10px;border-bottom:1px solid transparent}
+.foot a:hover,.foot a:focus-visible{border-bottom-color:var(--gold)}
+.primes{font:400 22px/1.7 "Cormorant Garamond",serif;color:var(--vio);overflow-wrap:anywhere;min-height:1.7em}
+.primes b{font:500 14px Inter,sans-serif;color:var(--dim);margin-right:8px}
+/* film */
+#veil{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity 1.8s ease;z-index:40}
+body.film{overflow:hidden}
+body.film #veil{opacity:1}
+body.film .stage{position:fixed;inset:0;z-index:50;border:0;background:radial-gradient(ellipse at 40% 50%,#120c1c 0%,#000 72%);animation:rise 1.6s ease 1.2s both}
+@keyframes rise{from{opacity:0}to{opacity:1}}
+#ftitle{position:fixed;left:0;right:0;top:22vh;text-align:center;z-index:60;pointer-events:none;font:300 clamp(40px,7vw,92px)/1.05 "Cormorant Garamond",serif;color:var(--ink);opacity:0;padding-inline:16px}
+#ftitle.show{animation:titled 6s ease forwards}
+@keyframes titled{0%{opacity:0;letter-spacing:.06em}30%{opacity:1}72%{opacity:1}100%{opacity:0;letter-spacing:.02em}}
+#filmbar{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:60;display:none;gap:8px;padding:6px;border-radius:28px;background:rgba(12,10,18,.75);border:1px solid var(--edge);transition:opacity .6s}
+body.film #filmbar{display:flex}
+body.film.idle #filmbar{opacity:0}
+body.film.idle{cursor:none}
+@media(max-width:860px){.about{grid-template-columns:minmax(0,1fr);gap:18px}}
+@media(max-width:600px){.hud{min-height:150px;align-items:flex-start}.msg{font-size:15px}.grp.sp{width:100%}input[type=range]{flex:1}}
+@media(prefers-reduced-motion:reduce){#veil{transition:none}body.film .stage{animation:none}#ftitle.show{animation-duration:3s}}
+</style>
+</head>
+<body>
+<header class="wrap">
+  <h1>Sieve of Eratosthenes</h1>
+  <p class="lede">More than two thousand years ago, a librarian in Alexandria described a way to find every prime number without dividing anything: write the numbers down, then strike out the multiples of each prime in turn. Below, each prime's strikes become a wave of light.</p>
+
+  <div class="about">
+    <section>
+      <h2>Who made it</h2>
+      <p><em>Eratosthenes of Cyrene</em> (c. 276 – c. 194 BCE) was a Greek mathematician, astronomer and geographer who ran the great Library of Alexandria. He is best remembered for estimating the Earth's circumference from the angle of shadows in two cities, and for drawing some of the first maps with lines of latitude.</p>
+      <p>None of his own writing on primes survives. The method comes down to us through <em>Nicomachus of Gerasa</em>, whose <i>Introduction to Arithmetic</i> (around 100 CE) credits it to Eratosthenes and names it after a sieve: the composite numbers fall through, the primes are left behind.</p>
+    </section>
+    <section>
+      <h2>How it works</h2>
+      <ol>
+        <li>Write down every whole number from 2 up to n.</li>
+        <li>The smallest number not yet struck out is prime. Here that's 2.</li>
+        <li>Strike out every multiple of it: 4, 6, 8 … That is one wave.</li>
+        <li>Go back to step 2 with the next survivor, which is 3, then 5, then 7 …</li>
+      </ol>
+      <p>Whatever is never struck out is prime. No division, only counting in steps of p.</p>
+    </section>
+    <section>
+      <h2>Why it still matters</h2>
+      <p>Two shortcuts make it fast. Every composite number up to n has a prime factor no bigger than √n, so the waves can stop there. And a prime's wave can start at p × p, because smaller multiples were already struck by smaller primes.</p>
+      <p>The total work grows only slightly faster than n itself, roughly n·log log n steps. Split into blocks (a "segmented" sieve), it is still how computers build large prime tables today.</p>
+    </section>
+  </div>
+
+  <div class="bar">
+    <div class="grp">
+      <label for="n">n</label>
+      <input id="n" type="number" min="10" value="100" inputmode="numeric">
+      <button class="chip" data-n="30">30</button>
+      <button class="chip" data-n="60">60</button>
+      <button class="chip" data-n="100">100</button>
+      <button class="chip" data-n="200">200</button>
+    </div>
+    <div class="seg" role="group" aria-label="Wave order">
+      <button data-mode="together" aria-pressed="true" data-tip="Together: the camera starts close on 0 to 7 and slowly pulls back. Each prime lights up as it comes into view and releases its wave, so many waves flow at once. This shows the pattern; the primes are known in advance.">Together</button>
+      <button data-mode="seq" aria-pressed="false" data-tip="One by one: the true sieve. The smallest number still standing is prime; its wave runs to the end before the next survivor lights up.">One by one</button>
+    </div>
+    <div class="grp">
+      <button id="play" class="go">Begin</button>
+      <button id="step">Step</button>
+      <button id="reset">Reset</button>
+      <button id="mute" aria-pressed="false">Mute</button>
+      <button id="film">Film</button>
+    </div>
+    <div class="grp sp">
+      <label for="spd">Speed</label>
+      <input id="spd" type="range" min="1" max="10" value="4">
+    </div>
+  </div>
+
+  <div class="hud">
+    <div class="big" id="big">∴</div>
+    <div>
+      <div class="msg" id="msg" aria-live="polite"></div>
+      <div class="cnt" id="cnt"></div>
+    </div>
+  </div>
+</header>
+
+<section class="stage" id="stage"><canvas id="cv"></canvas><div class="tip" id="tip"></div></section>
+
+<section class="wrap out">
+  <div class="primes" id="primes"></div>
+</section>
+
+<footer class="wrap foot">
+  <span>Made by Yousuf Ali</span>
+  <a href="https://github.com/YousufBukhari">GitHub</a>
+  <a href="https://www.linkedin.com/in/yousuf-ali-b95986182">LinkedIn</a>
+</footer>
+
+<div id="veil"></div>
+<div id="ftitle">Sieve of Eratosthenes</div>
+<div id="filmbar"><button id="fplay">Pause</button><button id="fmute">Mute</button><button id="fexit">Exit film</button></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const cv=$('cv'),g=cv.getContext('2d'),stage=$('stage'),tip=$('tip');
+const big=$('big'),msg=$('msg'),cnt=$('cnt'),playB=$('play'),nIn=$('n'),spd=$('spd'),primesEl=$('primes');
+const fplay=$('fplay'),ftitle=$('ftitle');
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const PI=Math.PI;
+
+let litList=[],n=100,mode='together',num=[],plist=[],waves=[],cur=null,gap=0,cool=0,nextIdx=0,lastP=1,playT=0;
+let playing=false,finished=false,stepLeft=0,crossed=0,bursts=[],hits={},fadeAt={},pulseAt={},twins=[],roll=null;
+let W=800,H=420,Hs=420,dpr=1,cy=210,padL=26,padR=26,span=7.5,target=7.5,hoverI=-1,last=performance.now(),now=0;
+let film=false,filmTimer=0,idleTimer=0,usedFS=false;
+
+function sprite(r,stops){const c=document.createElement('canvas');c.width=c.height=r*2;const x=c.getContext('2d');const gr=x.createRadialGradient(r,r,0,r,r,r);stops.forEach(([o,col])=>gr.addColorStop(o,col));x.fillStyle=gr;x.fillRect(0,0,r*2,r*2);return c}
+const SP={
+  haze:sprite(64,[[0,'rgba(190,120,255,.55)'],[.35,'rgba(150,80,220,.18)'],[1,'rgba(120,60,200,0)']]),
+  ember:sprite(64,[[0,'rgba(255,236,200,1)'],[.12,'rgba(255,170,90,.9)'],[.35,'rgba(230,110,160,.25)'],[1,'rgba(200,80,200,0)']]),
+  prime:sprite(64,[[0,'rgba(255,255,255,1)'],[.14,'rgba(240,225,255,.95)'],[.4,'rgba(190,140,255,.35)'],[1,'rgba(150,90,255,0)']]),
+  head:sprite(64,[[0,'rgba(255,250,225,1)'],[.18,'rgba(255,214,120,.8)'],[1,'rgba(255,180,60,0)']]),
+  ash:sprite(32,[[0,'rgba(255,190,140,.55)'],[.3,'rgba(200,120,90,.15)'],[1,'rgba(0,0,0,0)']])
+};
+
+const D=()=>3000*Math.pow(.78,spd.value-1);   /* ms per base beat: about 1.4 s at the default */
+function niceStep(v){if(v<=1)return 1;const p=Math.pow(10,Math.floor(Math.log10(v)));for(const m of [1,2,5,10])if(m*p>=v)return m*p;return 10*p}
+const ease=t=>(1-Math.cos(PI*t))/2;
+const S=()=>(W-padL-padR)/span;
+const X=i=>padL+i*S();
+const minH=()=>W<600?340:420;
+const maxH=()=>Math.max(minH(),innerHeight*.92);
+/* screen-speed rule: a hop's time follows how big its arc looks on screen,
+   so 2's loops are slow while the camera is close and quicken as it pulls back */
+const hopB=p=>Math.max(.15,Math.min(4.5,Math.pow(p*S()/120,.55)));
+
+/* ---------- sound: the harmonic series ----------
+   a quiet drone on the fundamental; each prime plays its own harmonic (2 octave, 3 fifth, 5 third, 7 blue seventh …),
+   folded into one octave and placed high for frequent small primes, low for rare big ones */
+let AC=null,master=null,wet=null,muted=false,drone=null,slotUsed={};
+try{muted=localStorage.getItem('sieve-muted')==='1'}catch(e){}
+const F0=55,GRID=.21;
+function impulse(){const len=Math.floor(AC.sampleRate*2.8),b=AC.createBuffer(2,len,AC.sampleRate);for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2.6)}return b}
+function audio(){
+  if(!AC){try{
+    AC=new (window.AudioContext||window.webkitAudioContext)();
+    const comp=AC.createDynamicsCompressor();master=AC.createGain();master.gain.value=muted?0:.9;master.connect(comp);comp.connect(AC.destination);
+    const conv=AC.createConvolver();conv.buffer=impulse();wet=AC.createGain();wet.gain.value=.45;wet.connect(conv);conv.connect(master);
+  }catch(e){AC=null}}
+  if(AC&&AC.state==='suspended')AC.resume().catch(()=>{});
+}
+function harm(p){let r=p;while(r>=2)r/=2;return r}
+function note(p){const u=Math.log(p)/Math.log(Math.max(4,n));return F0*harm(p)*Math.pow(2,Math.round(4-2.6*u))}
+function voice(f,gain,dur,t,soft){
+  const env=AC.createGain();env.gain.setValueAtTime(0,t);env.gain.linearRampToValueAtTime(gain,t+(soft?.22:.006));env.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  env.connect(master);env.connect(wet);
+  for(const [k,a] of [[1,1],[2,.28],[3,.1]]){const o=AC.createOscillator();o.type='sine';o.frequency.value=f*k;const ga=AC.createGain();ga.gain.value=a;o.connect(ga);ga.connect(env);o.start(t);o.stop(t+dur+.05)}
+}
+/* sounds snap to a slow pulse; the picture does not */
+function play(freqs,gain,dur=2.2,soft=false){
+  if(!AC||muted)return;
+  const t=Math.ceil((AC.currentTime+.02)/GRID)*GRID,key=t.toFixed(3);
+  if(Object.keys(slotUsed).length>300)slotUsed={};
+  const used=slotUsed[key]||(slotUsed[key]=new Set());
+  for(const f of freqs){const k=Math.round(f);if(used.has(k)||used.size>=7)continue;used.add(k);voice(f,gain,dur,t,soft)}
+}
+function droneOn(){
+  if(!AC||drone)return;
+  const t=AC.currentTime,g2=AC.createGain();g2.gain.setValueAtTime(0,t);g2.gain.linearRampToValueAtTime(.05,t+4);g2.connect(master);g2.connect(wet);
+  const lfo=AC.createOscillator();lfo.frequency.value=.07;const lg=AC.createGain();lg.gain.value=.012;lfo.connect(lg);lg.connect(g2.gain);lfo.start(t);
+  const os=[[1,1],[2,.45],[3,.18]].map(([k,a])=>{const o=AC.createOscillator();o.type='sine';o.frequency.value=F0*k;const ga=AC.createGain();ga.gain.value=a;o.connect(ga);ga.connect(g2);o.start(t);return o});
+  drone={g:g2,os:[...os,lfo]};
+}
+function droneOff(sec=2.5){
+  if(!AC||!drone)return;const d=drone;drone=null;const t=AC.currentTime;
+  d.g.gain.cancelScheduledValues(t);d.g.gain.setValueAtTime(d.g.gain.value,t);d.g.gain.linearRampToValueAtTime(0,t+sec);
+  d.os.forEach(o=>o.stop(t+sec+.1));
+}
+function setMuted(v){
+  muted=v;try{localStorage.setItem('sieve-muted',v?'1':'0')}catch(e){}
+  if(master)master.gain.setTargetAtTime(v?0:.9,AC.currentTime,.05);
+  for(const b of [$('mute'),$('fmute')]){b.textContent=v?'Unmute':'Mute';b.setAttribute('aria-pressed',String(v))}
+}
+
+function setH(h){H=h;cv.width=W*dpr;cv.height=H*dpr;cv.style.height=H+'px';cy=H/2}
+function size(){
+  W=stage.clientWidth||innerWidth;dpr=Math.min(2,devicePixelRatio||1);
+  if(film){Hs=innerHeight;setH(innerHeight)}else setH(Math.max(minH(),Math.round(Hs)));
+}
+
+/* ---------- waves ----------
+   hop j runs from j·p to (j+1)·p; each wave ends with its first landing past n */
+function mkWave(p){const bigP=2*p>n;return {p,b:0,K:Math.floor(n/p),big:bigP,idx:waves.length,wait:bigP?2:.6}}
+function land(p,j){
+  const m=p*(j+1);if(m>n)return;
+  if(num[m]===0){num[m]=p;crossed++;hits[m]=[p];fadeAt[m]=now;bursts.push({i:m,t:0});play([note(p)],.06)}
+  else{
+    /* a second wave on the same number: its chord is its prime factors so far */
+    if(!hits[m])hits[m]=[];if(!hits[m].includes(p))hits[m].push(p);
+    bursts.push({i:m,t:0,chord:true});
+    play(hits[m].map(note),.03,2.6);
+  }
+}
+function advance(w,d){
+  const old=w.b;w.b=Math.min(w.K,w.b+d);
+  for(let j=Math.floor(old)+1;j<=Math.floor(w.b);j++)land(w.p,j);
+}
+function stepWave(w,db){
+  if(w.wait>0){w.wait-=db;if(w.wait>0)return;db=-w.wait;w.wait=0}
+  if(w.b>=w.K)return;
+  let rate=1/hopB(w.p);
+  const m=w.p*(Math.floor(w.b)+2);
+  if(mode==='together'&&m>span+1e-6&&span<n-1e-6)rate*=.4;   /* next landing not in view yet: hop slowly */
+  advance(w,db*rate);
+}
+function lightUp(p){
+  num[p]=-1;litList.push(p);const w=mkWave(p);waves.push(w);bursts.push({i:p,t:0,prime:true});pulseAt[p]=now;
+  play([note(p)/2],.07,3.4,true);
+  big.textContent=p;
+  let line;
+  if(mode==='together')line=w.big?`${p} lights up as prime. It is more than half of ${n}, so its one arc reaches past the end of the line.`:`${p} lights up as prime. Its wave heads for ${2*p}, ${3*p} …`;
+  else line=w.big?`${p} is still standing, so it is prime. It is more than half of ${n}: its one arc reaches past the end of the line.`:`${p} is still standing, so it is prime. Its wave crosses off ${2*p}, ${3*p} …`;
+  for(const a of [p-2,p]){const b=a+2;if(a>=2&&b<=n&&num[a]===-1&&num[b]===-1){twins.push({a,t0:now});line+=` ${a} and ${b} are twin primes.`}}
+  msg.textContent=line;
+  renderPrimes();
+  return w;
+}
+function finish(){
+  finished=true;setPlaying(false);stepLeft=0;
+  const ps=primeList();big.textContent=ps.length;
+  msg.textContent=`Every wave has run. No wave ever landed on these ${ps.length} numbers: they are the primes up to ${n}.`;
+  playB.textContent='Done';playB.disabled=true;fplay.textContent='Done';fplay.disabled=true;
+  renderPrimes(true);count();
+  roll={i:0,t:-600,ps,gap:Math.max(4,Math.min(240,6000/ps.length))};
+}
+function primeList(){const a=[];for(let i=2;i<=n;i++)if(num[i]===-1)a.push(i);return a}
+function count(){const lit=litList.length;cnt.textContent=`${lit} prime${lit===1?'':'s'} lit · ${crossed} crossed off · showing 0 to ${Math.min(n,Math.floor(span))}`}
+function renderPrimes(all){
+  const ps=all?primeList():litList;
+  if(!ps.length){primesEl.innerHTML='';return}
+  primesEl.innerHTML=(all||ps.length<=400)?`<b>${all?'All '+ps.length+' primes up to '+n:'Primes so far'}</b>`+ps.join(' · '):`<b>Primes so far</b>${ps.length} lit, the latest is ${ps[ps.length-1]}`;
+}
+
+function update(dt){
+  if(!playing&&stepLeft<=0)return;
+  let db=dt/D();
+  if(!playing){db=Math.min(db,stepLeft);stepLeft-=db}
+  playT+=db;
+  if(mode==='together'){
+    /* camera: eases in, glides at about the pace of the wave of 2, settles softly at n */
+    const rem=n-span;
+    let rate=Math.max(2,span*.045)*Math.min(1,.2+playT/3);
+    if(rem<.15*n)rate*=Math.max(.06,rem/(.15*n));
+    span=Math.min(n,span+rate*db);if(n-span<.003*n)span=n;
+    cool-=db;
+    /* one prime at a time; when many come into view at once (large n) several may light in one frame */
+    let litNow=0;
+    while(cool<=0&&nextIdx<plist.length&&plist[nextIdx]<=span+1e-6&&litNow<60){
+      lightUp(plist[nextIdx++]);litNow++;
+      let backlog=0;for(let k=nextIdx;k<plist.length&&plist[k]<=span&&backlog<600;k++)backlog++;
+      cool+=.5/Math.max(1,backlog/2);
+    }
+    if(!(nextIdx<plist.length&&plist[nextIdx]<=span))cool=Math.max(cool,0);
+    for(const w of waves)stepWave(w,db);
+    if(nextIdx>=plist.length&&span>=n&&waves.every(w=>w.b>=w.K))finish();
+  }else{
+    if(gap>0){gap-=db;if(gap<=0){gap=0;spawn()}}
+    else if(!cur)spawn();
+    else{stepWave(cur,db);if(cur.b>=cur.K){cur=null;gap=1}}
+    if(cur&&!finished){const head=cur.p*(1+cur.b);target=Math.max(target,Math.min(n,head*1.15+2))}
+  }
+  count();
+}
+function spawn(){
+  let p=null;for(let j=lastP+1;j<=n;j++)if(num[j]===0){p=j;break}
+  if(p==null){finish();return}
+  lastP=p;cur=lightUp(p);
+}
+
+/* canvas grows to hold arcs of primes up to n/2; larger arcs go where they go */
+function grow(dt){
+  if(film)return;
+  const s=S();let need=0;
+  for(const w of waves)if(!w.big)need=Math.max(need,w.p*s/2);
+  const want=Math.min(maxH(),Math.max(minH(),2*need+76));
+  Hs+=(want-Hs)*(1-Math.exp(-dt/450));
+  const h=Math.round(Hs);if(Math.abs(h-H)>=1)setH(h);
+}
+
+/* ---------- drawing ---------- */
+/* M maps numbers to pixels: {x0, s, cy, w}. The live view and the stored layer each have one. */
+function live(){return {x0:padL,s:S(),cy,w:W}}
+function hopArc(c,p,j,t,M){
+  const a=M.x0+p*j*M.s,b=M.x0+p*(j+1)*M.s,r=(b-a)/2,cx=a+r,up=j%2===1;
+  if(up)c.arc(cx,M.cy,r,PI,PI+PI*t,false);else c.arc(cx,M.cy,r,PI,PI-PI*t,true);
+  const th=up?PI+PI*t:PI-PI*t;return [cx+r*Math.cos(th),M.cy+r*Math.sin(th)];
+}
+/* glow in three strokes; tiny arcs skip the wide halo, which is most of the cost */
+/* dens fades each arc as n grows, so thousands of overlapping arcs read as lace, not glare */
+let dens=1;
+function glowStroke(c,h,d,solo){
+  const a=solo?Math.min(1,dens*2):dens;
+  if(d>=24){c.strokeStyle=`hsla(${h},95%,60%,${.07*a})`;c.lineWidth=7;c.stroke()}
+  c.strokeStyle=`hsla(${h},95%,62%,${.22*a})`;c.lineWidth=2.6;c.stroke();
+  c.strokeStyle=`hsla(${h},100%,76%,${.85*a})`;c.lineWidth=1;c.stroke();
+}
+function arcsInto(c,w,from,to,M){
+  const d=w.p*M.s;if(d<1.5||to<from)return;
+  const h=44-Math.min(16,w.idx*.5);
+  c.beginPath();
+  for(let j=from;j<=to;j++){
+    const a=M.x0+w.p*j*M.s;if(a>M.w+4)break;
+    if(M.x0+w.p*(j+1)*M.s<-4)continue;
+    c.moveTo(a,M.cy);hopArc(c,w.p,j,1,M);
+  }
+  glowStroke(c,h,d);
+}
+/* finished arcs live in a stored layer, each drawn once. Arcs are circles, so while the camera
+   pulls back the layer is simply scaled down about the start of the line; it is redrawn only when
+   it no longer covers the view (or once the camera settles, for crisp lines). */
+const cache=document.createElement('canvas'),cc=cache.getContext('2d');
+const C={key:'',s0:0,CW:0,CH:0,cyc:0};
+let prevSpan=-1;
+function drawWaves(tw){
+  const s=S(),still=Math.abs(span-prevSpan)<1e-9;prevSpan=span;
+  let k=C.s0?s/C.s0:0;
+  const key=n+'|'+dpr+'|'+W;
+  const covers=k>0&&k<=1.0001&&padL+(W-padL)/k<=C.CW&&(H/2)/k<=C.cyc;
+  if(key!==C.key||!covers||(still&&Math.abs(k-1)>1e-6)){
+    C.key=key;C.s0=s;C.CW=Math.ceil(W*1.2);C.CH=Math.ceil(H*1.2);C.cyc=C.CH/2;k=1;
+    cache.width=C.CW*dpr;cache.height=C.CH*dpr;
+    cc.setTransform(dpr,0,0,dpr,0,0);cc.globalCompositeOperation='lighter';cc.lineCap='round';
+    for(const w of waves)w.cached=0;
+  }
+  const M={x0:padL,s:C.s0,cy:C.cyc,w:C.CW};
+  for(const w of waves){const done=Math.floor(w.b);if((w.cached||0)<done){arcsInto(cc,w,(w.cached||0)+1,done,M);w.cached=done}}
+  g.globalCompositeOperation='lighter';g.lineCap='round';
+  g.drawImage(cache,padL-padL*k,cy-C.cyc*k,C.CW*k,C.CH*k);
+  const L=live();
+  for(const w of waves){
+    const done=Math.floor(w.b);
+    if(done>=w.K)continue;
+    const d=w.p*s,h=44-Math.min(16,w.idx*.5),t=RM?0:ease(w.b-done);
+    if(t>.001){
+      g.beginPath();g.moveTo(X(w.p*(done+1)),cy);
+      const [hx,hy]=hopArc(g,w.p,done+1,t,L);glowStroke(g,h,Math.max(d,24),true);
+      if(hx>-20&&hx<W+20&&hy>-20&&hy<H+20)g.drawImage(SP.head,hx-10,hy-10,20,20);
+    }else if(d>=1.5){
+      const x=X(w.p*(done+1)),r=9+2.5*Math.sin(tw*3+w.p);
+      g.globalAlpha=.8;g.drawImage(SP.head,x-r,cy-r,r*2,r*2);g.globalAlpha=1;
+    }
+  }
+}
+function draw(){
+  g.setTransform(dpr,0,0,dpr,0,0);g.globalCompositeOperation='source-over';g.globalAlpha=1;g.clearRect(0,0,W,H);
+  const s=S(),tw=now/1000;
+  const x0=Math.max(-10,X(0)-10),x1=Math.min(W+10,X(n)+10);
+  const lg=g.createLinearGradient(0,cy-28,0,cy+28);
+  lg.addColorStop(0,'rgba(150,90,230,0)');lg.addColorStop(.5,'rgba(170,110,240,.16)');lg.addColorStop(1,'rgba(150,90,230,0)');
+  g.fillStyle=lg;g.fillRect(x0,cy-28,x1-x0,56);
+  g.strokeStyle='rgba(220,200,255,.28)';g.lineWidth=1;g.beginPath();g.moveTo(x0,cy);g.lineTo(x1,cy);g.stroke();
+
+  drawWaves(tw);
+
+  g.globalCompositeOperation='lighter';
+  const R=Math.max(6,Math.min(26,s*1.1)),drop=Math.min(16,R*.8)+5;
+  const iMax=Math.min(n,Math.ceil((W-padL)/s)+1);
+  for(let i=0;i<=iMax;i++){
+    const x=X(i),st=num[i];
+    if(st===0){
+      if(s<1.5)continue;
+      const f=.75+.25*Math.sin(tw*1.7+i*.9);
+      g.globalAlpha=.55*f;g.drawImage(SP.haze,x-R*1.6,cy-R*1.6,R*3.2,R*3.2);
+      g.globalAlpha=.95;g.drawImage(SP.ember,x-R*.7,cy-R*.7,R*1.4,R*1.4);
+    }else if(st===-1){
+      const pa=pulseAt[i]!=null?Math.exp(-(now-pulseAt[i])/420):0;
+      const pl=(1+.08*Math.sin(tw*2+i))*(1+.6*pa);
+      g.globalAlpha=.7;g.drawImage(SP.haze,x-R*2.2*pl,cy-R*2.2*pl,R*4.4*pl,R*4.4*pl);
+      g.globalAlpha=1;g.drawImage(SP.prime,x-R*(1+.3*pa),cy-R*(1+.3*pa),R*2*(1+.3*pa),R*2*(1+.3*pa));
+    }else if(st===-2){
+      g.globalAlpha=.5;g.drawImage(SP.ash,x-R*.55,cy-R*.55,R*1.1,R*1.1);
+    }else if(!RM&&fadeAt[i]!=null&&s>=1.5){
+      /* a crossed-off number simply fades away */
+      const e=(now-fadeAt[i])/1100;if(e>=1)continue;
+      const a=1-ease(e);
+      g.globalAlpha=.55*a;g.drawImage(SP.haze,x-R*1.6,cy-R*1.6,R*3.2,R*3.2);
+      g.globalAlpha=.95*a;g.drawImage(SP.ember,x-R*.7,cy-R*.7,R*1.4,R*1.4);
+    }
+  }
+  g.globalAlpha=1;
+  bursts=bursts.filter(b=>b.t<1);
+  for(const b of bursts){
+    b.t+=1/45;const x=X(b.i),r=4+b.t*(b.prime?40:b.chord?Math.min(44,14+R*1.4):Math.min(30,8+R));
+    if(b.chord){g.globalAlpha=(1-b.t)*.6;g.drawImage(SP.head,x-R,cy-R,R*2,R*2);g.globalAlpha=1}
+    g.beginPath();g.arc(x,cy,r,0,PI*2);
+    g.strokeStyle=b.prime?`rgba(220,200,255,${(1-b.t)*.9})`:b.chord?`rgba(255,240,210,${(1-b.t)*.7})`:`rgba(255,205,130,${(1-b.t)*.85})`;
+    g.lineWidth=1.4;g.stroke();
+  }
+  /* labels */
+  g.globalCompositeOperation='source-over';
+  const ly=cy+Math.max(R*1.15,12)+drop*.6+12;
+  g.font=`500 ${s>=40?14:12}px Inter, sans-serif`;g.textAlign='center';
+  const every=niceStep(30/s);
+  for(let i=0;i<=iMax;i+=(s>=14?1:every)){
+    const isP=num[i]===-1;
+    if(i%every!==0&&!(isP&&s>=14))continue;
+    g.fillStyle=isP?'rgba(225,210,255,.92)':num[i]>0?'rgba(150,145,170,.32)':'rgba(170,165,190,.65)';
+    g.fillText(i,X(i),ly);
+  }
+  /* twin-prime bridges, drawn slowly beneath the labels */
+  if(s>=3){
+    g.globalCompositeOperation='lighter';g.lineWidth=1.3;
+    for(const t of twins){
+      const a=X(t.a),b=X(t.a+2);if(b<-4||a>W+4)continue;
+      const pr=RM?1:Math.min(1,(now-t.t0)/1400),y0=ly+6,h=Math.max(5,(b-a)*.25);
+      const len=(b-a)*1.15+2;
+      g.setLineDash([len*pr,len]);g.strokeStyle='rgba(205,170,255,.75)';
+      g.beginPath();g.moveTo(a,y0);g.quadraticCurveTo((a+b)/2,y0+h*2,b,y0);g.stroke();
+    }
+    g.setLineDash([]);g.globalCompositeOperation='source-over';
+  }
+  if(hoverI>=0){g.strokeStyle='rgba(255,255,255,.5)';g.lineWidth=1;g.beginPath();g.arc(X(hoverI),cy,Math.max(8,R*.9),0,PI*2);g.stroke()}
+}
+
+function rollCall(dt){
+  if(!roll)return;
+  roll.t+=dt;
+  while(roll.t>=roll.gap&&roll.i<roll.ps.length){
+    roll.t-=roll.gap;const p=roll.ps[roll.i++];
+    pulseAt[p]=now;bursts.push({i:p,t:0,prime:true});play([note(p)],.055,2.6);
+  }
+  if(roll.i>=roll.ps.length){roll=null;droneOff(6)}
+}
+
+function frame(t){
+  const dt=Math.min(64,t-last);last=t;now=t;
+  update(dt);
+  if(mode==='seq')span+=(target-span)*(1-Math.exp(-dt/(RM?1:900)));
+  rollCall(dt);grow(dt);draw();
+  if(hoverI>=0)placeTip();
+  requestAnimationFrame(frame);
+}
+
+/* ---------- hover ---------- */
+function describe(i){
+  const st=num[i];
+  if(i<2)return `${i} is neither prime nor composite`;
+  if(st===-1)return `${i} is prime`;
+  if(st>0)return `${i} = ${st} × ${i/st}, crossed off by the wave of ${st}`;
+  return `${i}: not decided yet`;
+}
+function placeTip(){tip.style.left=X(hoverI)+'px';tip.style.top=(cy-16)+'px';tip.textContent=describe(hoverI)}
+function hover(e){
+  const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
+  const i=Math.round((x-padL)/S());
+  if(i<0||i>n||i>span+.5||Math.abs(y-cy)>60){hoverI=-1;tip.style.opacity=0;return}
+  hoverI=i;placeTip();tip.style.opacity=1;
+}
+cv.addEventListener('pointermove',hover);cv.addEventListener('pointerdown',hover);
+cv.addEventListener('pointerleave',()=>{hoverI=-1;tip.style.opacity=0});
+
+/* ---------- controls ---------- */
+function setPlaying(v){
+  playing=v;
+  if(v)droneOn();else if(!roll&&!finished)droneOff();
+  const label=finished?'Done':v?'Pause':(waves.length||cur||gap?'Resume':'Begin');
+  playB.textContent=label;fplay.textContent=label==='Begin'?'Play':label;
+}
+function fresh(){return !waves.length&&!playing&&!finished&&playT===0}
+function reset(newN){
+  if(newN!=null)n=newN;
+  dens=n<=200?1:Math.pow(200/n,.6);
+  num=new Array(n+1).fill(0);num[0]=-2;num[1]=-2;
+  const comp=new Array(n+1).fill(false);plist=[];
+  for(let p=2;p<=n;p++){if(comp[p])continue;plist.push(p);for(let m=p*p;m<=n;m+=p)comp[m]=true}
+  waves=[];litList=[];cur=null;gap=0;cool=0;nextIdx=0;lastP=1;playT=0;finished=false;stepLeft=0;crossed=0;
+  bursts=[];hits={};fadeAt={};pulseAt={};twins=[];roll=null;droneOff(1);
+  span=target=Math.min(n,7.5);
+  if(!film){Hs=minH();if(W)setH(Math.round(Hs))}
+  big.textContent='∴';msg.textContent='Press Begin.';
+  playB.disabled=false;fplay.disabled=false;setPlaying(false);
+  primesEl.innerHTML='';count();
+  document.querySelectorAll('[data-n]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.n===n)));
+  document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));
+}
+function readN(){let v=parseInt(nIn.value,10);if(!isFinite(v))v=100;v=Math.max(10,v);nIn.value=v;return v}
+function togglePlay(){if(finished)return;audio();stepLeft=0;setPlaying(!playing)}
+
+/* ---------- film ---------- */
+function enterFilm(){
+  if(film)return;
+  audio();
+  const isFresh=fresh()||finished;
+  if(finished)reset(n);
+  film=true;document.body.classList.add('film');size();wake();
+  try{const r=document.documentElement.requestFullscreen?.();if(r)r.then(()=>{usedFS=true}).catch(()=>{})}catch(e){}
+  clearTimeout(filmTimer);
+  if(isFresh){
+    ftitle.classList.remove('show');void ftitle.offsetWidth;
+    filmTimer=setTimeout(()=>{ftitle.classList.add('show');filmTimer=setTimeout(()=>{if(film&&!playing&&!finished)setPlaying(true)},3600)},1700);
+  }else if(!playing&&!finished)setPlaying(true);
+}
+function exitFilm(){
+  if(!film)return;
+  film=false;clearTimeout(filmTimer);clearTimeout(idleTimer);ftitle.classList.remove('show');
+  document.body.classList.remove('film','idle');
+  if(usedFS&&document.fullscreenElement){document.exitFullscreen().catch(()=>{})}usedFS=false;
+  size();
+}
+function wake(){document.body.classList.remove('idle');clearTimeout(idleTimer);if(film)idleTimer=setTimeout(()=>document.body.classList.add('idle'),2600)}
+addEventListener('pointermove',()=>{if(film)wake()});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&film)exitFilm()});
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&film&&usedFS){usedFS=false;exitFilm()}});
+
+playB.addEventListener('click',togglePlay);
+fplay.addEventListener('click',()=>{togglePlay();wake()});
+$('step').addEventListener('click',()=>{if(finished)return;audio();if(playing)setPlaying(false);stepLeft=1;setPlaying(false)});
+$('reset').addEventListener('click',()=>reset(readN()));
+$('mute').addEventListener('click',()=>{audio();setMuted(!muted)});
+$('fmute').addEventListener('click',()=>{audio();setMuted(!muted);wake()});
+$('film').addEventListener('click',enterFilm);
+$('fexit').addEventListener('click',exitFilm);
+nIn.addEventListener('change',()=>reset(readN()));
+nIn.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();reset(readN())}});
+document.querySelectorAll('[data-n]').forEach(b=>b.addEventListener('click',()=>{nIn.value=b.dataset.n;reset(+b.dataset.n)}));
+document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{mode=b.dataset.mode;reset(readN())}));
+let lw=0;const ro=new ResizeObserver(()=>{const w=stage.clientWidth;if(Math.abs(w-lw)>2){lw=w;size()}});ro.observe(stage);
+addEventListener('resize',()=>{if(film)size()});
+setMuted(muted);size();reset(100);requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
